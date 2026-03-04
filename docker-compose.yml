@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: marketplace
+      POSTGRES_USER: marketplace
+      POSTGRES_PASSWORD: marketplace
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketplace -d marketplace"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  flyway:
+    image: flyway/flyway:10
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./flyway/sql:/flyway/sql
+      - ./flyway/conf/flyway.conf:/flyway/conf/flyway.conf:ro
+    command: -configFiles=/flyway/conf/flyway.conf migrate
+
+  app:
+    build: .
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql+psycopg2://marketplace:marketplace@db:5432/marketplace
+      JWT_SECRET: "CHANGE_ME_very_long_secret_please_32+chars"
+      ACCESS_TTL_MINUTES: "20"
+      REFRESH_TTL_DAYS: "14"
+      ORDER_RATE_LIMIT_MINUTES: "2"
+    ports:
+      - "8080:8080"
